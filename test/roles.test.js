@@ -92,6 +92,9 @@ test('night info for every role, every optional-role combination and both Oberon
         if (role === 'percival') assert.equal(info.kind, cfg.morgana ? 'maybe' : 'sure');
         else if (role === 'merlin' || (teamOf(role) === 'evil' && role !== 'oberon')) assert.equal(info.kind, 'evil');
         else assert.equal(info.kind, 'none');
+        // Evil players (not Oberon) also learn each ally's role, in `seen` order; nobody else gets roles.
+        if (teamOf(role) === 'evil' && role !== 'oberon') assert.deepEqual(info.allyRoles, info.seen.map((x) => roles[x]));
+        else assert.equal(info.allyRoles, undefined, `${role} must not get allies' roles`);
         checked++;
       }
     }
@@ -99,14 +102,18 @@ test('night info for every role, every optional-role combination and both Oberon
   assert.ok(checked > 2000);
 });
 
-test('night info contains only ids and neutral kinds, never role names', () => {
+test('night info names roles only in an Evil player\'s allyRoles, and never a Good role or Oberon', () => {
   const roleWords = ['merlin', 'percival', 'servant', 'assassin', 'morgana', 'mordred', 'oberon', 'minion'];
   for (const { n, cfg } of validSetups()) {
     const seats = ids(n);
     const rng = makeRng(n);
     const night = nightInfoAll(seats, assignRoles(seats, cfg, rng), cfg, rng);
-    const json = JSON.stringify(night).toLowerCase();
-    for (const w of roleWords) assert.ok(!json.includes(w), `night info mentions ${w}`);
+    for (const info of Object.values(night)) {
+      const { allyRoles = [], ...rest } = info;
+      const json = JSON.stringify(rest).toLowerCase();
+      for (const w of roleWords) assert.ok(!json.includes(w), `night info mentions ${w} outside allyRoles`);
+      for (const r of allyRoles) assert.ok(['assassin', 'morgana', 'mordred', 'minion'].includes(r), `allyRoles names ${r}`);
+    }
   }
 });
 
