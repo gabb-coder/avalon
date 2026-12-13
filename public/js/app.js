@@ -32,6 +32,7 @@ import { connectionLayer } from './screens/connection.js';
 import { keepAwake, turnKey, buzz } from './device.js';
 import { calm, clearFx } from './fx.js';
 import { unlockAudio, sound } from './sound.js';
+import { setupInstall } from './install.js';
 import { ringSize, isShort, isTablet, endOfferDue } from './components/board.js';
 import { openEndGameConfirm, openSettings } from './screens/sheets.js';
 
@@ -486,6 +487,7 @@ function trackViewport() {
 let connLayer;
 
 async function boot() {
+  setupInstall(); // first: the browser's install offer can come before anything else is ready
   applyDisplayPrefs();
   unlockAudio();
   // Follow the phone's own Reduce motion setting if it changes mid-game.

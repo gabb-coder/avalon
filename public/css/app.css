@@ -108,7 +108,9 @@ body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 .home { gap: 18px; }
 .home-intro { max-width: 290px; }
 .home-name, .home-rejoin { width: 100%; }
-.home-name:empty, .home-rejoin:empty { display: none; }
+.home-name:empty, .home-rejoin:empty, .home-install:empty { display: none; }
+.home-install { margin-top: -6px; }
+.logo-64 { width: 64px; height: 64px; color: var(--gold-hi); margin: 0 auto 4px; }
 .home-panel { width: 100%; text-align: left; }
 .home-name { margin-top: 10px; }
 .home-field { text-align: left; gap: 10px; }

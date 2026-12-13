@@ -13,6 +13,8 @@ import { button, iconButton, panel, textField, topbar } from '../components/ui.j
 import { GAME_TITLE } from '../../config.js';
 import { openSettings, openHowTo } from './sheets.js';
 import { ambience } from '../fx.js';
+import { openModal } from '../components/overlay.js';
+import { installMode, promptInstall, onInstallChange } from '../install.js';
 
 export function validName(raw) {
   const name = String(raw || '').replace(/\s+/g, ' ').trim();
@@ -30,6 +32,36 @@ export function mount(app) {
 
   const namePanel = h('div', { class: 'home-name' });
   const rejoinSlot = h('div', { class: 'home-rejoin' });
+  const installSlot = h('div', { class: 'home-install' });
+
+  // "Install the app": shown only when this browser can install it (or on an
+  // iPhone, where it explains Share → Add to Home Screen), never once installed.
+  const paintInstall = () => {
+    const mode = installMode();
+    replace(
+      installSlot,
+      mode
+        ? button({
+            label: t('home.install'),
+            kind: 'ghost',
+            md: true,
+            block: false,
+            ic: 'down',
+            key: 'install',
+            extra: ['gold-hi'],
+            onClick: () => (mode === 'prompt' ? promptInstall() : openIosSteps()),
+          })
+        : null,
+    );
+  };
+  const openIosSteps = () =>
+    openModal(app.root, {
+      top: icon('logo', 'logo-64'),
+      title: t('install.iosTitle', { title: GAME_TITLE }),
+      text: t('install.iosText', { title: GAME_TITLE }),
+      actions: (close) => [button({ label: t('install.ok'), kind: 'secondary', onClick: () => close() })],
+    });
+  const stopInstall = onInstallChange(paintInstall);
 
   const paintName = () => {
     if (!editing) {
@@ -150,6 +182,7 @@ export function mount(app) {
       h('p', { class: 't-body muted pretty home-intro' }, t('home.intro')),
       namePanel,
       rejoinSlot,
+      installSlot,
     ),
     h(
       'div',
@@ -162,6 +195,7 @@ export function mount(app) {
 
   paintName();
   paintRejoin();
+  paintInstall();
   checkRejoin();
   return {
     el,
@@ -172,5 +206,6 @@ export function mount(app) {
       }
       checkRejoin();
     },
+    destroy: () => stopInstall(),
   };
 }

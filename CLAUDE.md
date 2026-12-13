@@ -64,7 +64,7 @@ Ask before changing anything listed in `docs/HANDOFF.md` §10, "Expensive to cha
 
 | Command | What it does | Status |
 |---|---|---|
-| `npm test` | All tests: engine units, leak tests, ~1,800-game simulation, ~150 all-bot games (all three bot levels), socket integration, client checks. About 30 s. Must pass before every hand-off. | works |
+| `npm test` | All tests: engine units, installability checks, leak tests, ~1,800-game simulation, ~150 all-bot games (all three bot levels), socket integration, client checks. About 30 s. Must pass before every hand-off. | works |
 | `npm run dev` | Server + client on one origin at http://localhost:3000 (and http://<your-computer's-IP>:3000 for phones on the same Wi-Fi), restarting on server changes. Client files need only a browser reload. | works |
 | `npm start` | Production server (Render): listens on `$PORT`, `0.0.0.0`. | works |
 | `npm run demo` | Bots play one full game over real sockets and print it, private info labelled. `npm run demo -- 10` for 10 players. | works |
@@ -101,7 +101,11 @@ server/
 shared/protocol.js event names, payload shapes (JSDoc), code alphabet, error codes; used by server and client
 public/            the client (served as a static site in production)
   index.html       one page: fonts, rt.css, app.css, js/app.js; no inline scripts or styles (CSP)
-  config.js        GAME_TITLE and SERVER_URL (the one place to rename the game or point at the server)
+  config.js        GAME_TITLE and SERVER_URL (the one place to rename the game or point at the server;
+                   the installed app's name is also in manifest.webmanifest and index.html's apple-mobile-web-app-title)
+  manifest.webmanifest  makes the site installable as an app (name, colours, icons, standalone)
+  sw.js            service worker: network first, keeps a copy of the app's own files for offline opening
+  icons/           app icons drawn from the logo: icon.svg, 192/512 PNGs, a maskable 512, apple-touch-icon, favicon
   css/rt.css       design/rt.css, unchanged (a test checks it)
   css/app.css      production shell, the design's inline styles as classes (tokens only), button-typography fix
   i18n/en.json     every string; copy-deck keys where they exist
@@ -114,6 +118,7 @@ public/            the client (served as a static site in production)
   js/share.js      copy code / share invite link (with an http fallback)
   js/device.js     screen wake lock during a game; one fixed buzz when it becomes your turn
   js/fx.js         decorative motion: sparks, embers, smoke, ripples, the slash, shake, the candlelit background
+  js/install.js    installing as an app: keeps the browser's install offer, iPhone steps, registers sw.js
   js/sound.js      sound effects, synthesised with Web Audio (no audio files); Menu → Sound effects
   js/components/   ui (buttons, status, chips, rows, fields, toggles, seg), hold, peek, roleCard,
                    codeInput, overlay (sheet/modal + focus trap), toast,
@@ -286,6 +291,11 @@ test/              *.test.js are tests; helpers.js, bots.js, leakCheck.js, leakS
     - A small robot badge sits top right of a bot's avatar in the lobby and on the ring, and the ring seat's label says "bot".
     - Bots are marked "Bot" in the lobby and in the game-over list.
     - The host hand-over list leaves bots out.
+- **Installable app (after launch, owner's request).** Android phones couldn't install the site ("This app cannot be installed"), because it had no manifest or service worker.
+  - **What makes it installable:** `manifest.webmanifest` (standalone, the page's colours, 192 and 512 icons plus a maskable one), linked from `index.html` with the Apple icon and titles, and `sw.js`, registered by `install.js` on secure pages only (https, or localhost).
+  - **The service worker is network first.** Every request goes to the network as before, so updates still reach phones on their next load; the copy is used only when the network fails, so an installed app still opens offline (and then shows its waking or connection screens). It skips other origins (the game server, fonts), `/socket.io/` and `/healthz`, and non-GET requests, so the game's traffic never passes through it and nothing secret is ever cached.
+  - **Home → "Install the app"** (a gold ghost button under the name). On browsers that offer installing (Chrome, Edge, Samsung Internet), `install.js` keeps the `beforeinstallprompt` event and the button opens the browser's own install dialog. On iPhones and iPads, which have no such event, it opens a dialog with the Share → Add to Home Screen steps. It is hidden once the app runs installed, and on browsers that can't install.
+  - **Icons** are the logo in `--gold-hi` on the page's dark blue; the PNGs were rendered from `icons/icon.svg` and `icon-maskable.svg` (the emblem inside the maskable safe zone). Re-render them if the logo changes.
 - **Toasts with an id.** "X lost connection" is brief (the status bar already shows who is offline), and "X is back" withdraws it.
 - **Accessibility checks.** Besides the tests, each milestone's browser run audits every screen and dialog. It checks:
   - every control has an accessible name, and radios, tabs and switches carry state;
@@ -450,6 +460,8 @@ test/              *.test.js are tests; helpers.js, bots.js, leakCheck.js, leakS
 
 - [x] **After launch: every screen size.** Checked in Chromium by playing a full 10-player game on about 30 screen sizes, nine at a time, with an automatic check on every screen for anything cut off, sticking out sideways or out of reach: 280×653 (folded phone), 320×568, 360×740, 375×667, 390×844, 412×915, 430×932, sideways phones (667×375, 844×390, 932×430), tablets (768×1024, 820×1180, 1024×1366, 1180×820, 1024×768), laptops and desktops (1024×600, 1280×720, 1366×768, 1920×1080, 2560×1440), plus 130% text and Chinese at the smallest and sideways sizes.
 
+- [x] **After launch: installable app.** Manifest, icons, a network-first service worker, and Home → "Install the app" (Android's install dialog, or iPhone's Share steps). Checked in Chromium: no installability errors, the page is controlled by the service worker, the button appears with the browser's offer and goes after it, the page still opens offline, and the iPhone dialog at iPhone 13 size.
+
 ### Additions to the design (screens or states the bundle didn't have)
 
 - **A2 name entry.** A2 only shows a remembered name ("Playing as Rowan · Change"). On a first visit, or after "Change", the A3 name field (label, n/16 counter, message) appears in that panel's place, with "Save name" when editing.
@@ -464,6 +476,7 @@ test/              *.test.js are tests; helpers.js, bots.js, leakCheck.js, leakS
 - **How to play scenes** (owner's request): E3's still pictures became short scenes, with a Replay button (refresh icon) in each picture's corner. Page 2 shows a small 7-seat table instead of a leader token and three avatars; page 3 shows five sample votes with an "Approved" seal instead of the two vote marks; page 5's track ends on three Successes.
 - **Bots** (no artboard): "Add a bot" under the lobby's player list with a one-line note; a robot badge (top right of the avatar) and "Bot · Normal" (the skill) as the row's meta; removing a bot is one tap, with no G6 dialog. Once a bot is seated, the host sees a "Bot skill" panel: Easy / Normal / Clever, with a one-line description of the chosen level.
 - **Sound effects and their switch** (no artboard): a "Sound effects" toggle row with a speaker icon, under Vibrate in Display.
+- **Install the app** (no artboard): a gold ghost button with a down-arrow under Home's name panel, shown only when the browser can install the app or on an iPhone; on iPhones it opens a dialog with the logo, "Add Avalon to your Home Screen" and the Share steps.
 - **Language picker** (no artboard): a two-option segmented control, "English" / "中文", at the top of Display.
 - **G3 variants.**
   - "You were removed" (kicked).

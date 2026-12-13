@@ -352,3 +352,46 @@ describe('shipping rules', () => {
     assert.match(yaml, /staticPublishPath: \.\/public/);
   });
 });
+
+describe('Installable app (manifest, icons, service worker)', () => {
+  const pngSize = (p) => {
+    const b = fs.readFileSync(path.join(root, 'public', p));
+    assert.equal(b.toString('ascii', 1, 4), 'PNG', `${p} is a PNG`);
+    return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`;
+  };
+
+  test('the manifest has what Chrome needs to offer Install', () => {
+    const m = JSON.parse(read('public/manifest.webmanifest'));
+    assert.ok(m.name && m.short_name);
+    assert.equal(m.start_url, './');
+    assert.equal(m.display, 'standalone');
+    const pngs = m.icons.filter((i) => i.type === 'image/png');
+    for (const need of ['192x192', '512x512']) assert.ok(pngs.some((i) => i.sizes === need && i.purpose === 'any'), `a ${need} icon`);
+    assert.ok(pngs.some((i) => i.purpose === 'maskable'), 'a maskable icon');
+    for (const i of m.icons) {
+      assert.ok(fs.existsSync(path.join(root, 'public', i.src)), `${i.src} exists`);
+      if (i.type === 'image/png') assert.equal(pngSize(i.src), i.sizes, `${i.src} is really ${i.sizes}`);
+    }
+    assert.equal(pngSize('icons/apple-touch-icon.png'), '180x180');
+  });
+
+  test('index.html links the manifest and icons; the app registers sw.js', () => {
+    const html = read('public/index.html');
+    for (const href of ['manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/favicon-32.png']) {
+      assert.ok(html.includes(`href="${href}"`), href);
+      assert.ok(fs.existsSync(path.join(root, 'public', href)), `${href} exists`);
+    }
+    assert.match(read('public/js/install.js'), /serviceWorker\.register\('sw\.js'\)/);
+    assert.match(read('public/js/app.js'), /setupInstall\(\)/);
+  });
+
+  test('the service worker never handles the game server, the socket or other sites', () => {
+    const sw = read('public/sw.js');
+    assert.match(sw, /url\.origin !== self\.location\.origin\) return/);
+    assert.match(sw, /startsWith\('\/socket\.io\/'\)/);
+    assert.match(sw, /'\/healthz'/);
+    assert.match(sw, /req\.method !== 'GET'\) return/);
+    // Network first: the cache is only the fallback, so updates reach phones as before.
+    assert.match(sw, /fetch\(req\)[\s\S]*\.catch\(\(\) => caches\.match/);
+  });
+});
