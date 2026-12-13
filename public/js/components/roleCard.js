@@ -19,7 +19,12 @@ export function nightIntel(view) {
   const g = view.game;
   const { role, night } = g.me;
   const cfg = view.config;
-  const names = night.seen.map((id) => ({ name: g.names[id], kind: night.kind === 'evil' ? 'evil' : 'maybe' }));
+  // Evil players also learn each ally's role (allyRoles, in the same order as seen).
+  const names = night.seen.map((id, i) => {
+    const ally = night.allyRoles?.[i];
+    const name = g.names[id];
+    return { name, kind: night.kind === 'evil' ? 'evil' : 'maybe', label: ally ? t('intel.withRole', { name, role: t(`role.${ally}.name`) }) : name };
+  });
 
   if (role === 'merlin') {
     const hidden = [];
@@ -47,7 +52,7 @@ export function nightIntel(view) {
 export function roleAria(view) {
   const { role } = view.game.me;
   const intel = nightIntel(view);
-  const who = intel.names.length ? t('peek.seenText', { heading: intel.heading, names: list(intel.names.map((n) => n.name)) }) : intel.note;
+  const who = intel.names.length ? t('peek.seenText', { heading: intel.heading, names: list(intel.names.map((n) => n.label)) }) : intel.note;
   return t('card.ariaHeld', { role: t(`role.${role}.name`), team: t(`team.${ROLE_TEAM[role]}`), who });
 }
 
@@ -61,7 +66,7 @@ function intelBlock(view) {
       ? h(
           'div',
           { class: 'intel-names' },
-          intel.names.map((n) => h('span', { class: ['iname', n.kind] }, h('span', { class: 'mini', 'aria-hidden': 'true' }, initial(n.name)), n.name)),
+          intel.names.map((n) => h('span', { class: ['iname', n.kind] }, h('span', { class: 'mini', 'aria-hidden': 'true' }, initial(n.name)), n.label)),
         )
       : null,
     h('p', { class: 'rcard-note' }, intel.note),
@@ -105,7 +110,7 @@ export function peekSheet(view) {
   const { role, ladyResults } = g.me;
   const team = ROLE_TEAM[role];
   const intel = nightIntel(view);
-  const seen = intel.names.length ? [tParts('peek.seen', { heading: intel.heading, names: h('b', { class: `ink-${intel.names[0].kind}` }, list(intel.names.map((n) => n.name))) }), gap()] : [];
+  const seen = intel.names.length ? [tParts('peek.seen', { heading: intel.heading, names: h('b', { class: `ink-${intel.names[0].kind}` }, list(intel.names.map((n) => n.label))) }), gap()] : [];
   return h(
     'div',
     { class: ['peek-sheet', 'anim-rise', team], role: 'dialog', 'aria-label': t('peek.aria') },

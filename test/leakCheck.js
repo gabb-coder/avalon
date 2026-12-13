@@ -60,13 +60,20 @@ export function assertNoLeaks(s, viewFn = viewFor) {
     const n = (t) => tokens.get(t) || 0;
     const over = s.phase === 'game_over';
     const myRole = g.roles[p.id];
+    // An Evil player (not Oberon) is told their allies' roles (house rule):
+    // worked out here from the raw roles, not from the view.
+    const seeing = ['assassin', 'morgana', 'mordred', 'minion']; // Evil but Oberon
+    const allyRoles = seeing.includes(myRole) ? g.seats.filter((id) => id !== p.id && seeing.includes(g.roles[id])).map((id) => g.roles[id]) : [];
 
     // 1. No other role name appears anywhere (until game over). Your own
-    //    appears exactly once, as me.role.
+    //    appears exactly once, as me.role; an Evil player also sees each
+    //    ally's role once, in their night info.
     if (!over) {
       for (const r of ROLE_IDS) {
-        check(n(r) === (r === myRole ? 1 : 0), () => `${where()}: role ${r} appears ${n(r)} times (own role ${myRole})`);
+        const want = (r === myRole ? 1 : 0) + allyRoles.filter((x) => x === r).length;
+        check(n(r) === want, () => `${where()}: role ${r} appears ${n(r)} times, expected ${want} (own role ${myRole})`);
       }
+      check(JSON.stringify(v.me.night?.allyRoles || []) === JSON.stringify(allyRoles), () => `${where()}: allies' roles`);
       check(v.roles === null, () => `${where()}: roles map before game over`);
     }
 

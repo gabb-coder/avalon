@@ -107,7 +107,9 @@ function gameView(state, viewerId) {
     me: {
       role,
       team: role ? teamOf(role) : null,
-      night: night ? { kind: night.kind, seen: night.seen.slice() } : null,
+      night: night
+        ? { kind: night.kind, seen: night.seen.slice(), ...(night.allyRoles ? { allyRoles: night.allyRoles.slice() } : {}) }
+        : null,
       ladyResults: g.lady
         ? g.lady.results
             .filter((r) => r.holder === viewerId)

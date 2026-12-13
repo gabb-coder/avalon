@@ -15,15 +15,18 @@ import { NAMES } from './helpers.js';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // What a phone receives must never name another player's role before game
-// over (the engine's leak tests check this exhaustively; this checks the wire).
+// over, except an Evil player's allies' roles in their own night info (the
+// engine's leak tests check this exhaustively; this checks the wire).
 function assertCleanWire(client) {
   for (const v of client.views) {
     if (!v.game || v.phase === 'game_over') continue;
     const { config, setup, lastGame, ...rest } = v;
     const json = JSON.stringify(rest);
+    const allies = v.game.me.night?.allyRoles || [];
+    if (allies.length) assert.ok(['assassin', 'morgana', 'mordred', 'minion'].includes(v.game.me.role), `${client.id} is told allies' roles as ${v.game.me.role}`);
     for (const r of ROLE_IDS) {
       const n = json.split(`"${r}"`).length - 1;
-      assert.equal(n, r === v.game.me.role ? 1 : 0, `${client.id} saw ${r} in ${v.phase}`);
+      assert.equal(n, (r === v.game.me.role ? 1 : 0) + allies.filter((x) => x === r).length, `${client.id} saw ${r} in ${v.phase}`);
     }
   }
 }

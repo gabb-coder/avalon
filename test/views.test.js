@@ -80,6 +80,8 @@ test('the leak checker catches planted leaks', () => {
     'all Lady results': (s, id) => withGame(s, id, (g) => ({ ...g, me: { ...g.me, ladyResults: s.game.lady ? s.game.lady.results : [] } })),
     'quest cards by player': (s, id) => withGame(s, id, (g) => ({ ...g, questPlay: g.questPlay && { ...g.questPlay, cards: s.game.questPlay.cards } })),
     'Evil revealed early': (s, id) => withGame(s, id, (g) => ({ ...g, evilIds: evilIds(s) })),
+    "allies' roles given to everyone": (s, id) => withGame(s, id, (g) => ({ ...g, me: { ...g.me, night: { ...g.me.night, allyRoles: g.me.night.seen.map((x) => s.game.roles[x]) } } })),
+    "Oberon's role named to the other Evil": (s, id) => withGame(s, id, (g) => (g.me.night.allyRoles ? { ...g, me: { ...g.me, night: { ...g.me.night, allyRoles: [...g.me.night.allyRoles, 'oberon'] } } } : g)),
     'teams of everyone': (s, id) => withGame(s, id, (g) => ({ ...g, teams: Object.fromEntries(s.game.seats.map((x) => [x, evilIds(s).includes(x) ? 'evil' : 'good'])) })),
   };
   const withGame = (s, id, f) => {
@@ -89,7 +91,7 @@ test('the leak checker catches planted leaks', () => {
 
   // States that exercise every secret: a vote in progress, a quest with a card
   // played, and a Lady inspection.
-  let base = ackAll(started(8, { lady: true, percival: true, morgana: true }, 5));
+  let base = ackAll(started(8, { lady: true, percival: true, morgana: true, oberon: true }, 5));
   const voting = act(propose(base, pickTeam(base, 3)), { type: 'VOTE', actor: 'p1', approve: false });
   let questing = continueAll(voteAll(propose(base, pickTeam(base, 3, [evilIds(base)[0]])), true));
   questing = act(questing, { type: 'PLAY', actor: questing.game.questPlay.team[0], card: 'fail' });

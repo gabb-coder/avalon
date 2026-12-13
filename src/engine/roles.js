@@ -14,13 +14,16 @@ export function assignRoles(seats, config, rng) {
 
 // Night info for one player: { kind, seen: [playerIds] }.
 //
-//   kind 'evil'  - the listed players are Evil (Merlin, or an Evil player seeing allies)
+//   kind 'evil'  - the listed players are Evil (Merlin, or an Evil player seeing allies).
+//                  An Evil player also gets `allyRoles`, each ally's role in the same
+//                  order as `seen` (the owner's house rule: Evil knows who is who).
 //   kind 'maybe' - Percival with Morgana in the game: one of these two is Merlin
 //   kind 'sure'  - Percival without Morgana: this one player is Merlin
 //   kind 'none'  - sees no one
 //
 // Kinds deliberately avoid role words, and the list holds ids only, so a
-// player's payload never names a role they couldn't know. Lists are in seat
+// player's payload never names a role they couldn't know (allies' roles are
+// a separate list, given only to Evil players about their own allies). Lists are in seat
 // order, except Percival's pair, which is shuffled: in seat order or role
 // order it could give away which of the two is the real Merlin.
 export function nightInfoFor(playerId, seats, roles, config, rng) {
@@ -48,7 +51,7 @@ export function nightInfoFor(playerId, seats, roles, config, rng) {
   // Evil players see each other, except Oberon, who sees no one and is seen by no one.
   if (teamOf(role) === EVIL && role !== 'oberon') {
     const seen = others.filter((id) => teamOf(roles[id]) === EVIL && roles[id] !== 'oberon');
-    return { kind: 'evil', seen };
+    return { kind: 'evil', seen, allyRoles: seen.map((id) => roles[id]) };
   }
 
   return { kind: 'none', seen: [] };

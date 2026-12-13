@@ -139,7 +139,7 @@ test/              *.test.js are tests; helpers.js, bots.js, leakCheck.js, leakS
   - `viewFor()` builds each player's view field by field from a whitelist; nothing is spread from the state.
   - Your own vote and quest card are not echoed back (only *who* has voted or played).
   - Quest cards are shuffled at the reveal, and the per-player card map is wiped from the state at that moment.
-  - Night info is `{ kind, seen: [ids] }` with neutral kinds (`evil`, `maybe`, `sure`, `none`), so payloads never name a role the player couldn't know. View keys never collide with role or team words (`assassinId`, `evilIds`), which keeps string-search leak tests exact.
+  - Night info is `{ kind, seen: [ids] }` with neutral kinds (`evil`, `maybe`, `sure`, `none`), so payloads never name a role the player couldn't know. An Evil player (not Oberon) also gets `allyRoles`: each ally's role, in the same order as `seen` (the owner's house rule, decision 14). No one else's night info names a role. View keys never collide with role or team words (`assassinId`, `evilIds`), which keeps string-search leak tests exact.
   - The leak tests (`test/leakCheck.js`) check every player's serialized view after every accepted action in hundreds of random games, across every phase × role. A self-test plants seven kinds of leak and checks each one is caught.
 - **Server flow.** socket event → rate limit (token bucket; 50 refusals in a row cuts the socket) → `validate.js` (shape) → `RoomManager` → engine `reduce` (rules) → every connection in the room gets its own `viewFor()` → ack `{ ok }` or `{ ok:false, code, params }`. The acting player is always taken from the connection's session, never from the payload.
 - **Identity.** No accounts. A session token (32 random bytes) is issued on create/join and kept in localStorage. The server stores only its SHA-256, mapped to a player id per room. The same token rejoining a room it has a seat in is a resume, which makes refreshes, sleeping tabs and A5's "same phone" case work. Player ids are public and random; tokens are never sent to anyone but their owner.
@@ -318,7 +318,7 @@ test/              *.test.js are tests; helpers.js, bots.js, leakCheck.js, leakS
 - **Night info:**
   - Merlin sees all Evil except Mordred, and sees Oberon only when the setting is "Merlin sees Oberon" (the default).
   - Percival sees Merlin and Morgana in random order (`maybe`), or Merlin alone if Morgana is out (`sure`).
-  - Evil players except Oberon see each other, but not Oberon. Oberon sees no one.
+  - Evil players except Oberon see each other and each other's roles (house rule, decision 14), but not Oberon. Oberon sees no one.
   - Loyal Servants see no one.
 - **Quests:** sizes per player count are in `rules.js`. With 7+ players, Quest 4 fails only on 2+ Fail cards; every other quest fails on 1.
 - **Round flow:**
@@ -380,6 +380,7 @@ test/              *.test.js are tests; helpers.js, bots.js, leakCheck.js, leakS
 11. **Copy:** en.json uses "them" where design copy says "him" for an arbitrary player.
 12. **Shared protocol file:** `shared/protocol.js` is the single source. The Render static site build copies it into `public/shared/`; local dev serves `/shared` directly.
 13. **Security headers:** the static site's CSP is set through `headers` in render.yaml; helmet covers what Express serves.
+14. **Evil knows each other's roles** (house rule, after launch, the owner's request). In standard Avalon, Evil players only learn who their allies are. Here each Evil player except Oberon also learns every ally's role, shown on the role card and in Peek as "Dagonet (Morgana)". Oberon still sees no one and is still hidden from the others. The leak tests allow exactly those role names in an Evil player's own view, and nothing more.
 
 ## Working agreement with the owner
 
@@ -444,6 +445,8 @@ test/              *.test.js are tests; helpers.js, bots.js, leakCheck.js, leakS
   - tests: the setting's rules, legality over all three levels, and a socket game at each level;
   - bot-against-bot matchups between the levels (1,200 games each);
   - in Chromium at 360×740, in English and Chinese: the picker, the guest seeing the level, the bot rows.
+
+- [x] **After launch: Evil sees allies' roles** (decision 14). Engine, views, role card, Peek, screen-reader text and the Roles sheet, in English and Chinese. Checked: the roles, leak and socket tests updated to allow exactly the allies' roles (two new planted leaks are caught); in Chromium with a 10-player bot table, the card and Peek for Morgana and Mordred (with and without Oberon) at 390×844, 360×740 in Chinese and 320×568, and Merlin unchanged; the role names leave the page on release.
 
 - [x] **After launch: every screen size.** Checked in Chromium by playing a full 10-player game on about 30 screen sizes, nine at a time, with an automatic check on every screen for anything cut off, sticking out sideways or out of reach: 280×653 (folded phone), 320×568, 360×740, 375×667, 390×844, 412×915, 430×932, sideways phones (667×375, 844×390, 932×430), tablets (768×1024, 820×1180, 1024×1366, 1180×820, 1024×768), laptops and desktops (1024×600, 1280×720, 1366×768, 1920×1080, 2560×1440), plus 130% text and Chinese at the smallest and sideways sizes.
 
